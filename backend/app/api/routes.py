@@ -1,11 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.schemas import ChatRequest, ChatResponse, VideoRequest, VideoResponse
-from app.services.qa import (
-    HuggingFaceInferenceError,
-    MissingHuggingFaceConfiguration,
-    run_qa,
-)
+from app.services.qa import GeminiInferenceError, MissingGeminiApiKey, run_qa
 from app.services.video import InvalidVideoUrl, TranscriptUnavailable, get_video_context
 
 router = APIRouter(prefix="/api")
@@ -50,12 +46,12 @@ def chat(request: ChatRequest) -> ChatResponse:
 
     try:
         answer = run_qa(context.retriever, request.question)
-    except MissingHuggingFaceConfiguration as error:
+    except MissingGeminiApiKey as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(error),
         ) from error
-    except HuggingFaceInferenceError as error:
+    except GeminiInferenceError as error:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=str(error),

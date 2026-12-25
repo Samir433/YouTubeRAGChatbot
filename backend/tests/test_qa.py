@@ -4,9 +4,9 @@ from unittest.mock import Mock, patch
 
 from app.core.config import settings
 from app.services.qa import (
-    HuggingFaceInferenceError,
-    MissingHuggingFaceConfiguration,
-    _get_model,
+    GeminiInferenceError,
+    MissingGeminiApiKey,
+    _get_client,
     run_qa,
 )
 
@@ -18,56 +18,47 @@ class Retriever:
 
 class QaTests(unittest.TestCase):
     def tearDown(self) -> None:
-        _get_model.cache_clear()
+        _get_client.cache_clear()
 
-    def test_requires_configured_inference_endpoint(self) -> None:
+    def test_requires_gemini_api_key(self) -> None:
+        with patch.object(settings, "gemini_api_key", ""):
+            with self.assertRaisesRegex(MissingGeminiApiKey, "GEMINI_API_KEY"):
+                _get_client()
+
+    def test_creates_client_with_configured_api_key(self) -> None:
         with (
-            patch.object(settings, "huggingfacehub_api_token", "test-token"),
-            patch.object(settings, "huggingface_endpoint_url", ""),
+            patch.object(settings, "gemini_api_key", "test-key"),
+            patch("app.services.qa.genai.Client") as client_factory,
         ):
-            with self.assertRaisesRegex(
-                MissingHuggingFaceConfiguration,
-                "HUGGINGFACE_ENDPOINT_URL",
-            ):
-                _get_model()
+            client = _get_client()
 
-    def test_creates_text_generation_client_for_configured_endpoint(self) -> None:
-        with (
-            patch.object(settings, "huggingfacehub_api_token", "test-token"),
-            patch.object(
-                settings,
-                "huggingface_endpoint_url",
-                "https://endpoint.example",
-            ),
-            patch("app.services.qa.HuggingFaceEndpoint") as endpoint_factory,
-        ):
-            model = _get_model()
-
-        self.assertIs(model, endpoint_factory.return_value)
-        endpoint_factory.assert_called_once_with(
-            endpoint_url="https://endpoint.example",
-            task="text-generation",
-            huggingfacehub_api_token="test-token",
-            max_new_tokens=512,
-            temperature=0.1,
-        )
+        self.assertIs(client, client_factory.return_value)
+        client_factory.assert_called_once_with(api_key="test-key")
 
     def test_uses_retrieved_transcript_for_answer(self) -> None:
-        model = SimpleNamespace(invoke=Mock(return_value=" grounded answer "))
-        with patch("app.services.qa._get_model", return_value=model):
+        interaction = SimpleNamespace(output_text=" grounded answer ")
+        client = SimpleNamespace(
+            interactions=SimpleNamespace(create=Mock(return_value=interaction))
+        )
+        with patch("app.services.qa._get_client", return_value=client):
             answer = run_qa(Retriever(), "What is mentioned?")
 
         self.assertEqual(answer, "grounded answer")
-        prompt_value = model.invoke.call_args.args[0]
+        request = client.interactions.create.call_args.kwargs
+        self.assertEqual(request["model"], settings.gemini_model)
+        self.assertFalse(request["store"])
+        prompt_value = request["input"]
         self.assertIn("Transcript for: What is mentioned?", prompt_value)
         self.assertIn("Question: What is mentioned?", prompt_value)
 
-    def test_reports_inference_failures_without_raw_provider_error(self) -> None:
-        model = SimpleNamespace(
-            invoke=Mock(side_effect=RuntimeError("private provider details"))
+    def test_reports_api_failures_without_raw_provider_error(self) -> None:
+        client = SimpleNamespace(
+            interactions=SimpleNamespace(
+                create=Mock(side_effect=RuntimeError("private provider details"))
+            )
         )
-        with patch("app.services.qa._get_model", return_value=model):
-            with self.assertRaises(HuggingFaceInferenceError) as error:
+        with patch("app.services.qa._get_client", return_value=client):
+            with self.assertRaises(GeminiInferenceError) as error:
                 run_qa(Retriever(), "Question?")
 
         self.assertNotIn("private provider details", str(error.exception))

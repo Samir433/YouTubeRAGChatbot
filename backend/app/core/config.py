@@ -8,8 +8,8 @@ load_dotenv(BACKEND_DIR / ".env")
 
 
 class Settings:
-    huggingfacehub_api_token = os.getenv("HUGGINGFACEHUB_API_TOKEN", "").strip()
-    huggingface_endpoint_url = os.getenv("HUGGINGFACE_ENDPOINT_URL", "").strip()
+    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip()
     embedding_model = os.getenv(
         "EMBEDDING_MODEL",
         "sentence-transformers/all-MiniLM-L6-v2",

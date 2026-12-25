@@ -39,7 +39,7 @@ Claude.md                     Contributor and assistant handoff
 
 Use Python 3.10+ and Node.js LTS. The Python virtual environment is at the repository root.
 
-1. Copy `backend\.env.example` to `backend\.env`. Set `HUGGINGFACEHUB_API_TOKEN` and `HUGGINGFACE_ENDPOINT_URL`. Create a running Hugging Face Inference Endpoint for Gemma (or another compatible text-generation model); it is a separately billed hosted resource.
+1. Copy `backend\.env.example` to `backend\.env` and set `GEMINI_API_KEY` from Google AI Studio. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`; availability and quotas can vary by account and region.
 2. From the repository root, install the Python packages:
 
    ```powershell
@@ -67,9 +67,9 @@ The first video preparation downloads the sentence-transformer model. Hugging Fa
 
 ## Configuration and secrets
 
-- Backend settings are loaded from `backend/.env`; keep this file local and never commit tokens, endpoint URLs, or credentials.
+- Backend settings are loaded from `backend/.env`; keep this file local and never commit API keys or credentials.
 - `backend/.env.example` is the tracked, safe template. Update it when adding a backend setting.
-- `HUGGINGFACE_ENDPOINT_URL` must be a running dedicated Hugging Face Inference Endpoint URL. Do not rely on serverless Inference Providers for `google/gemma-2-2b-it`; its provider mapping is currently empty.
+- Gemini generation sends retrieved transcript passages and the question to Google. Under the unpaid API tier, submitted data may be used to improve Google products and reviewed by humans; never send sensitive video content through this tier. See the [Gemini API terms](https://aistudio.google.com/docs/terms).
 - `NEXT_PUBLIC_API_URL` may be set in `frontend/.env.local`; the default API URL is `http://localhost:8000`.
 - `BACKEND_CORS_ORIGINS` is a comma-separated list; its default allows `http://localhost:3000`.
 - The root `.gitignore` excludes virtual environments, dependency/build output, and `backend/.env`.

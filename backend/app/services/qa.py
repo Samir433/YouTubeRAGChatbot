@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from langchain_huggingface import HuggingFaceEndpoint
+from google import genai
 from langchain_core.prompts import PromptTemplate
 from langchain_core.retrievers import BaseRetriever
 
@@ -20,49 +20,44 @@ Question: {question}
 )
 
 
-class MissingHuggingFaceConfiguration(RuntimeError):
+class MissingGeminiApiKey(RuntimeError):
     pass
 
 
-class HuggingFaceInferenceError(RuntimeError):
+class GeminiInferenceError(RuntimeError):
     pass
 
 
 @lru_cache(maxsize=1)
-def _get_model() -> HuggingFaceEndpoint:
-    if not settings.huggingfacehub_api_token:
-        raise MissingHuggingFaceConfiguration(
-            "Set HUGGINGFACEHUB_API_TOKEN in backend/.env."
-        )
-    if not settings.huggingface_endpoint_url:
-        raise MissingHuggingFaceConfiguration(
-            "Set HUGGINGFACE_ENDPOINT_URL in backend/.env to your running "
-            "Hugging Face Inference Endpoint URL."
-        )
-
-    return HuggingFaceEndpoint(
-        endpoint_url=settings.huggingface_endpoint_url,
-        task="text-generation",
-        huggingfacehub_api_token=settings.huggingfacehub_api_token,
-        max_new_tokens=512,
-        temperature=0.1,
-    )
+def _get_client() -> genai.Client:
+    if not settings.gemini_api_key:
+        raise MissingGeminiApiKey("Set GEMINI_API_KEY in backend/.env.")
+    return genai.Client(api_key=settings.gemini_api_key)
 
 
 def run_qa(retriever: BaseRetriever, question: str) -> str:
     documents = retriever.invoke(question)
     context = "\n\n".join(document.page_content for document in documents)
     try:
-        answer = _get_model().invoke(
-            prompt.format(context=context, question=question)
+        interaction = _get_client().interactions.create(
+            model=settings.gemini_model,
+            input=prompt.format(context=context, question=question),
+            store=False,
+            generation_config={
+                "temperature": 0.1,
+                "max_output_tokens": 512,
+            },
         )
-    except MissingHuggingFaceConfiguration:
+    except MissingGeminiApiKey:
         raise
     except Exception as error:
-        raise HuggingFaceInferenceError(
-            "The Hugging Face Inference Endpoint request failed. Check that the "
-            "endpoint is running, serves a text-generation model, and the token "
-            "has permission to use it."
+        raise GeminiInferenceError(
+            "The Gemini API request failed. Check that the API key is valid, "
+            "the model is available to your account, and your quota has not "
+            "been exceeded."
         ) from error
 
+    answer = interaction.output_text
+    if not answer or not answer.strip():
+        raise GeminiInferenceError("Gemini returned an empty answer. Please try again.")
     return answer.strip()
