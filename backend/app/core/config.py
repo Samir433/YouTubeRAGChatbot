@@ -9,11 +9,11 @@ load_dotenv(BACKEND_DIR / ".env")
 
 class Settings:
     huggingfacehub_api_token = os.getenv("HUGGINGFACEHUB_API_TOKEN", "").strip()
+    huggingface_endpoint_url = os.getenv("HUGGINGFACE_ENDPOINT_URL", "").strip()
     embedding_model = os.getenv(
         "EMBEDDING_MODEL",
         "sentence-transformers/all-MiniLM-L6-v2",
     )
-    llm_repo = os.getenv("LLM_REPO", "google/gemma-2-2b-it")
     cors_origins = [
         origin.strip()
         for origin in os.getenv(

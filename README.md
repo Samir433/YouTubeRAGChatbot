@@ -15,7 +15,7 @@ Ask questions about a YouTube video and get answers grounded in its transcript. 
 - Python 3.10 or later (Python 3.12 is recommended).
 - Node.js LTS and npm.
 - Internet access for package/model downloads, YouTube transcripts, and Hugging Face inference.
-- A Hugging Face token and access to [`google/gemma-2-2b-it`](https://huggingface.co/google/gemma-2-2b-it).
+- A running, billable Hugging Face Inference Endpoint serving a text-generation model, plus a Hugging Face token authorized to use it.
 
 The first backend run downloads the sentence-transformer embedding model. This uses local CPU by default and needs additional disk space and memory; a GPU is optional.
 
@@ -29,7 +29,16 @@ Run commands from the repository root in PowerShell.
 Copy-Item backend\.env.example backend\.env
 ```
 
-Edit `backend\.env` and set `HUGGINGFACEHUB_API_TOKEN` to your Hugging Face token. The local `.env` is ignored by Git; do not commit credentials.
+Create and start a Hugging Face Inference Endpoint for [`google/gemma-2-2b-it`](https://huggingface.co/google/gemma-2-2b-it) (or another compatible text-generation model). Wait until its status is `Running` and copy its endpoint URL. Hugging Face Inference Endpoints incur hosting charges while provisioned; review the endpoint pricing and stop/delete it when you no longer need it.
+
+Edit `backend\.env` and set both values:
+
+```dotenv
+HUGGINGFACEHUB_API_TOKEN=your_hugging_face_token
+HUGGINGFACE_ENDPOINT_URL=https://your-running-endpoint.region.aws.endpoints.huggingface.cloud
+```
+
+The token must be authorized to call that endpoint. The local `.env` is ignored by Git; do not commit credentials.
 
 Create a Python environment and install backend dependencies:
 

@@ -1,8 +1,11 @@
 from fastapi import APIRouter, HTTPException, status
 
-from app.core.config import settings
 from app.schemas import ChatRequest, ChatResponse, VideoRequest, VideoResponse
-from app.services.qa import MissingHuggingFaceToken, run_qa
+from app.services.qa import (
+    HuggingFaceInferenceError,
+    MissingHuggingFaceConfiguration,
+    run_qa,
+)
 from app.services.video import InvalidVideoUrl, TranscriptUnavailable, get_video_context
 
 router = APIRouter(prefix="/api")
@@ -47,13 +50,15 @@ def chat(request: ChatRequest) -> ChatResponse:
 
     try:
         answer = run_qa(context.retriever, request.question)
-    except MissingHuggingFaceToken as error:
+    except MissingHuggingFaceConfiguration as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Hugging Face is not configured. Set "
-                "HUGGINGFACEHUB_API_TOKEN in backend/.env."
-            ),
+            detail=str(error),
+        ) from error
+    except HuggingFaceInferenceError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(error),
         ) from error
 
     return ChatResponse(answer=answer)
