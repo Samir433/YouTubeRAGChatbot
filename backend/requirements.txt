@@ -1,4 +1,5 @@
-streamlit==1.46.1
+fastapi==0.115.14
+uvicorn[standard]==0.34.3
 faiss-cpu==1.11.0.post1
 langchain==0.3.26
 langchain-huggingface==0.3.0
